@@ -41,12 +41,18 @@ export function getAuthMode() {
   };
 }
 
+import memoryStoreFactory from "memorystore";
+
+const MemoryStore = memoryStoreFactory(session);
+
 function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
-  const PgStore = connectPg(session);
+  const hasDbUrl = Boolean(process.env.DATABASE_URL);
   const useDatabaseSessionStore =
-    process.env.NODE_ENV === "production" ||
-    process.env.USE_DATABASE_SESSION === "true";
+    hasDbUrl &&
+    (process.env.NODE_ENV === "production" ||
+      process.env.USE_DATABASE_SESSION === "true");
+
   const sessionOptions: session.SessionOptions = {
     secret:
       process.env.SESSION_SECRET ||
@@ -56,18 +62,26 @@ function getSession() {
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      sameSite: process.env.NODE_ENV === "production" ? "lax" : "lax",
       maxAge: sessionTtl,
     },
   };
 
-  if (useDatabaseSessionStore) {
-    sessionOptions.store = new PgStore({
-      conString: process.env.DATABASE_URL,
-      createTableIfMissing: true,
-      ttl: sessionTtl,
-      tableName: "sessions",
-    });
+  if (useDatabaseSessionStore && process.env.DATABASE_URL) {
+    try {
+      const PgStore = connectPg(session);
+      sessionOptions.store = new PgStore({
+        conString: process.env.DATABASE_URL,
+        createTableIfMissing: true,
+        ttl: sessionTtl,
+        tableName: "sessions",
+      });
+    } catch (e) {
+      console.warn("Failed to initialize PgStore, falling back to MemoryStore:", e);
+      sessionOptions.store = new MemoryStore({ checkPeriod: sessionTtl });
+    }
+  } else {
+    sessionOptions.store = new MemoryStore({ checkPeriod: sessionTtl });
   }
 
   return session(sessionOptions);
@@ -151,7 +165,6 @@ export async function setupGoogleAuth(app: Express) {
         try {
           await storage.upsertUser(demoUser);
         } catch (error) {
-          if (process.env.NODE_ENV === "production") throw error;
           console.warn("Skipping demo user database upsert:", error);
         }
 

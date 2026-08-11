@@ -32,6 +32,14 @@ async function getApp() {
 }
 
 export default async function handler(req: Request, res: Response) {
-  const app = await getApp();
-  return app(req, res);
+  try {
+    const app = await getApp();
+    return app(req, res);
+  } catch (error: any) {
+    console.error("Fatal Vercel Serverless Function error:", error);
+    return res.status(500).json({
+      message: "Serverless Function Execution Error",
+      error: error?.message || String(error),
+    });
+  }
 }

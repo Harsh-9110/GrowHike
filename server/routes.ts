@@ -15,6 +15,8 @@ import {
 } from "./neon-utils";
 import { stockAPI } from "./services/stock-api";
 import { ipoAPI } from "./services/ipo-api";
+import { mlForecasting } from "./services/ml-forecasting";
+import { aiAnalytics } from "./services/ai-analytics";
 import {
   demoPortfolio,
   demoUserId,
@@ -486,27 +488,114 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Predictions routes
   app.get('/api/predictions/:stockId', async (req, res) => {
     try {
-      if (isDemoRequest(req)) {
-        return res.json([
-          {
-            id: `demo-prediction-${req.params.stockId}`,
-            stockId: req.params.stockId,
-            ipoId: null,
-            type: "stock_price",
-            predictionDate: new Date(),
-            targetPrice: "0.00",
-            confidence: "76.00",
-            timeframe: "7d",
-            createdAt: new Date(),
-          },
-        ]);
-      }
-
-      const predictions = await storage.getPredictions(req.params.stockId);
-      res.json(predictions);
+      const stock = await storage.getStock(req.params.stockId);
+      const price = stock ? parseFloat(stock.currentPrice || '100') : 100;
+      const forecast = mlForecasting.predictStockForecast(
+        req.params.stockId,
+        stock?.symbol || req.params.stockId,
+        price
+      );
+      res.json([
+        {
+          id: `ml-pred-${req.params.stockId}`,
+          stockId: req.params.stockId,
+          ipoId: null,
+          type: "stock_price",
+          predictionDate: new Date(),
+          targetPrice: forecast.forecasts.find(f => f.timeframe === '7d')?.targetPrice.toString() || price.toString(),
+          confidence: forecast.modelAccuracyScore.toString(),
+          timeframe: "7d",
+          createdAt: new Date(),
+          forecast
+        }
+      ]);
     } catch (error) {
       console.error("Error fetching predictions:", error);
       res.status(500).json({ message: "Failed to fetch predictions" });
+    }
+  });
+
+  // Machine Learning & LSTM Multi-Day Stock Price Forecast
+  app.get('/api/ml/forecast/:stockId', async (req, res) => {
+    try {
+      const stock = await storage.getStock(req.params.stockId);
+      const currentPrice = stock ? parseFloat(stock.currentPrice || '100') : 100;
+      const history = await storage.getPriceHistory(req.params.stockId, 30);
+      const historicalPrices = history.map(h => ({ date: h.timestamp.toISOString(), close: parseFloat(h.close) }));
+
+      const forecast = mlForecasting.predictStockForecast(
+        req.params.stockId,
+        stock?.symbol || req.params.stockId,
+        currentPrice,
+        historicalPrices
+      );
+      res.json(forecast);
+    } catch (error) {
+      console.error("Error generating ML stock forecast:", error);
+      res.status(500).json({ message: "Failed to generate ML stock forecast" });
+    }
+  });
+
+  // Machine Learning IPO GMP Multi-Day Forecast
+  app.get('/api/ml/ipo-gmp-prediction/:ipoId', async (req, res) => {
+    try {
+      const iposList = await storage.getIPOs();
+      const ipo = iposList.find(i => i.id === req.params.ipoId || i.name === req.params.ipoId);
+      const highPrice = ipo ? parseFloat(ipo.priceRangeHigh || '300') : 300;
+      const gmp = ipo ? parseFloat(ipo.gmp || '30') : 30;
+
+      const prediction = mlForecasting.predictIPOGMPForecast(
+        req.params.ipoId,
+        ipo?.name || 'Upcoming IPO',
+        highPrice,
+        gmp,
+        ipo?.market || 'indian'
+      );
+      res.json(prediction);
+    } catch (error) {
+      console.error("Error generating ML IPO prediction:", error);
+      res.status(500).json({ message: "Failed to generate IPO prediction" });
+    }
+  });
+
+  // LLM Financial Summarization Route
+  app.post('/api/ai/analyze', async (req, res) => {
+    try {
+      const { stockId } = req.body;
+      const stock = stockId ? await storage.getStock(stockId) : null;
+      const summary = await aiAnalytics.summarizeStock(stock || { symbol: 'MARKET', name: 'Market Benchmark', currentPrice: '100' });
+      res.json(summary);
+    } catch (error) {
+      console.error("Error in LLM financial analysis:", error);
+      res.status(500).json({ message: "Failed to analyze financial data" });
+    }
+  });
+
+  // RAG (Retrieval-Augmented Generation) Pipeline Query Route
+  app.post('/api/ai/rag/query', async (req, res) => {
+    try {
+      const { query, stockId } = req.body;
+      if (!query) {
+        return res.status(400).json({ message: "Query string is required" });
+      }
+      const ragResult = await aiAnalytics.executeRAGQuery(query, stockId);
+      res.json(ragResult);
+    } catch (error) {
+      console.error("Error in RAG pipeline execution:", error);
+      res.status(500).json({ message: "Failed to process RAG pipeline query" });
+    }
+  });
+
+  // GenAI Financial Agent Chat Assistant Route
+  app.post('/api/ai/agent/chat', async (req, res) => {
+    try {
+      const { messages, stockId } = req.body;
+      const stock = stockId ? await storage.getStock(stockId) : undefined;
+      const agentResponse = await aiAnalytics.handleAgentChat(messages || [], stock);
+      res.json(agentResponse);
+    } catch (error) {
+      console.error("Error in GenAI agent chat:", error);
+      res.status(500).json({ message: "Failed to execute GenAI agent step" });
     }
   });
 

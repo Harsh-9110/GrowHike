@@ -4,7 +4,7 @@
  * contextual investment insights, grounded financial summaries, and agent responses.
  */
 
-import type { Stock } from '@shared/schema';
+import type { Stock } from '../../shared/schema';
 
 export interface AISummaryResult {
   stockId: string;

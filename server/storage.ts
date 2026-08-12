@@ -23,7 +23,7 @@ import {
   type InsertPrediction,
   type PriceHistory,
   type InsertPriceHistory,
-} from "@shared/schema";
+} from "../shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, like, or, and, sql } from "drizzle-orm";
 

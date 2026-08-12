@@ -1,6 +1,6 @@
 import { db, checkDatabaseHealth, getDatabaseInfo } from './db';
 import { sql } from 'drizzle-orm';
-import * as schema from '@shared/schema';
+import * as schema from '../shared/schema';
 
 export interface DatabaseStats {
   tableCount: number;

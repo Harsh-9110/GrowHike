@@ -1,4 +1,4 @@
-import type { IPO, Portfolio, Stock } from "@shared/schema";
+import type { IPO, Portfolio, Stock } from "../shared/schema";
 
 export const demoUserId = "demo-user";
 

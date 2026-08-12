@@ -3,7 +3,7 @@
  * Fetches live IPO data and Grey Market Premium (GMP) information
  */
 
-import type { IPO } from '@shared/schema';
+import type { IPO } from '../../shared/schema';
 
 // IPO Data Response interfaces
 interface MoneyControlIPO {

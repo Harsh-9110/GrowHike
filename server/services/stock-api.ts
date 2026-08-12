@@ -3,7 +3,7 @@
  * Integrates with multiple stock market data providers for live data
  */
 
-import type { Stock, IPO } from '@shared/schema';
+import type { Stock, IPO } from '../../shared/schema';
 
 // API Response interfaces
 interface AlphaVantageQuote {

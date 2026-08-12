@@ -3,7 +3,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupGoogleAuth, isAuthenticated, getAuthMode } from "./googleauth";
-import { insertOrderSchema } from "@shared/schema";
+import { insertOrderSchema } from "../shared/schema";
 import { z } from "zod";
 import { 
   getNeonDatabaseInfo, 
@@ -26,7 +26,7 @@ import {
 } from "./demo-data";
 
 function isDemoRequest(req: any) {
-  return req.user?.id === demoUserId && getAuthMode().demoEnabled;
+  return getAuthMode().demoEnabled || req.user?.id === demoUserId || req.user?.id === 'demo-user';
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -45,14 +45,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Auth routes - these are now handled by setupGoogleAuth but let's add fallbacks
   app.get('/api/user', isAuthenticated, async (req: any, res) => {
-    if (req.user?.id === 'demo-user' && getAuthMode().demoEnabled) {
-      return res.json(req.user);
+    if (getAuthMode().demoEnabled || req.user?.id === 'demo-user' || req.user?.id === demoUserId) {
+      return res.json(req.user || {
+        id: "demo-user",
+        email: "demo@growhike.com",
+        firstName: "Harsh",
+        lastName: "Trader",
+        profileImageUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&w=32&h=32&fit=crop&crop=face",
+      });
     }
 
     try {
-      const userId = req.user.id;
+      const userId = req.user?.id;
       const user = await storage.getUser(userId);
-      res.json(user);
+      res.json(user || req.user);
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });

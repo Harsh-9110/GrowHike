@@ -179,9 +179,11 @@ export async function setupGoogleAuth(app: Express) {
   }
 
   // Current user
-  app.get("/api/auth/user", (req, res) => {
+  app.get("/api/auth/user", (req: any, res) => {
     if (req.user) {
       res.json(req.user);
+    } else if (getAuthMode().demoEnabled) {
+      res.json(demoUser);
     } else {
       res.status(401).json({ message: "Unauthorized" });
     }
@@ -193,10 +195,12 @@ export async function setupGoogleAuth(app: Express) {
   });
 
   // Auth status
-  app.get("/api/auth/status", (req, res) => {
+  app.get("/api/auth/status", (req: any, res) => {
+    const isAuth = req.isAuthenticated ? req.isAuthenticated() : false;
+    const demoMode = getAuthMode().demoEnabled;
     res.json({
-      authenticated: req.isAuthenticated ? req.isAuthenticated() : false,
-      user: req.user || null,
+      authenticated: isAuth || demoMode,
+      user: req.user || (demoMode ? demoUser : null),
     });
   });
 
@@ -205,7 +209,12 @@ export async function setupGoogleAuth(app: Express) {
   });
 }
 
-export const isAuthenticated: RequestHandler = (req, res, next) => {
+export const isAuthenticated: RequestHandler = (req: any, res, next) => {
   if (req.isAuthenticated && req.isAuthenticated()) return next();
+  const authMode = getAuthMode();
+  if (authMode.demoEnabled) {
+    req.user = demoUser;
+    return next();
+  }
   return res.status(401).json({ message: "Unauthorized" });
 };

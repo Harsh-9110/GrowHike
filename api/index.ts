@@ -33,6 +33,9 @@ async function getApp() {
 
 export default async function handler(req: Request, res: Response) {
   try {
+    if (req.url && !req.url.startsWith("/api")) {
+      req.url = "/api" + (req.url.startsWith("/") ? "" : "/") + req.url;
+    }
     const app = await getApp();
     return app(req, res);
   } catch (error: any) {

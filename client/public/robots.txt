@@ -1,0 +1,1 @@
+User-agent: *Allow: /Sitemap: https://grow-hike-gamma.vercel.app/sitemap.xml
